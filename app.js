@@ -49,7 +49,13 @@
   const get=(id)=>stock.find(d=>d.id===id);
   const read=(key,fallback)=>{try {const v=JSON.parse(localStorage.getItem(STORE+key));return Array.isArray(v)?v:fallback;}catch{return fallback;}};
   const save=(key,value)=>{try{localStorage.setItem(STORE+key,JSON.stringify(value));return true;}catch{return false;}};
-  const catalog={q:"",series:"All",grade:"Any condition",sort:"Featured"};
+  const catalog={mode:"",q:"",series:"All",grade:"Any condition",sort:"Featured"};
+  const initialGrade=mode=>mode==="new"?"New":mode==="pre-owned"?"Pre-owned":"Any condition";
+  const changeMode=mode=>{
+    if(catalog.mode!==mode)Object.assign(catalog,{mode,q:"",series:"All",grade:initialGrade(mode),sort:"Featured"});
+  };
+  const offersFor=(m,mode)=>mode==="new"?["New"]:gradesFor(m).filter(g=>mode!=="pre-owned"||g!=="New");
+  let activeOffer="";
   let cart=read("cart",[]),orders=read("orders",[]),selected=null,activeProduct=null,notice="",inCheckout=false;
   const statusOptions=["New","Preparing","Complete"];
   const each=(ci)=>{const m=get(ci.id);return m?Math.round(m.base+3500*m.storage.indexOf(Number(ci.size))+(premium[ci.grade]||0)):0;};
@@ -73,12 +79,13 @@
       return '<li><strong>'+esc(d.name)+'</strong>: <a href="'+esc(p.source)+'">'+esc(p.title)+'</a> by '+esc(p.photographer)+' · <a href="'+esc(p.licenseUrl)+'">'+esc(p.license)+'</a></li>';
     }).join("")+'</ol><p class="soft">The Hyderabad Christmas skyline is an illustrative campaign backdrop, not a product photo.</p></section>');
   }
-  const textCard=(m)=>'<a class="card" href="#phone/'+m.id+'"><div class="tile">'+productPhoto(m,m.colours[0])+'<span class="badge">'+(catalog.grade==="New"?"New":catalog.grade==="Any condition"&&newEligible(m)?"New / pre-owned":"Pre-owned")+'</span></div><div class="card-copy"><h3>'+esc(m.name)+'</h3><p>'+m.storage.map(variantsSize).join(" · ")+'</p><div class="price"><span class="from">From </span>'+money(m.base)+'</div><span class="quiet">Choose options '+icon("arrow",15)+'</span></div></a>';
-  const filters=()=>'<div class="category" aria-label="iPhone series">'+["All","17","16","15","14","13","12 & SE"].map(s=>'<button class="chip'+(catalog.series===s?" active":"")+'" type="button" data-series="'+esc(s)+'" aria-pressed="'+(catalog.series===s)+'">'+esc(s==="All"?"All iPhones":s+" series")+'</button>').join("")+'</div><div class="bar"><label class="search"><span class="visually">Search iPhones</span>'+icon("search")+'<input class="field" type="search" id="search" placeholder="Search model, storage or colour" value="'+esc(catalog.q)+'"></label><select class="field filter" id="grade" aria-label="Condition">'+["Any condition","New","Pre-owned","Good","Excellent","Pristine"].map(x=>'<option'+(catalog.grade===x?" selected":"")+'>'+x+'</option>').join("")+'</select><select class="field filter" id="sort" aria-label="Sort iPhones">'+["Featured","Price: low to high","Price: high to low","Model: A–Z"].map(x=>'<option'+(catalog.sort===x?" selected":"")+'>'+x+'</option>').join("")+'</select></div>';
+  const textCard=(m)=>'<a class="card" href="#phone/'+m.id+(catalog.mode?"/"+catalog.mode:"")+'"><div class="tile">'+productPhoto(m,m.colours[0])+'<span class="badge">'+(catalog.grade==="New"?"New":catalog.grade==="Any condition"&&newEligible(m)?"New / pre-owned":"Pre-owned")+'</span></div><div class="card-copy"><h3>'+esc(m.name)+'</h3><p>'+m.storage.map(variantsSize).join(" · ")+'</p><div class="price"><span class="from">From </span>'+money(m.base)+'</div><span class="quiet">Choose options '+icon("arrow",15)+'</span></div></a>';
+  const filters=()=>'<div class="category" aria-label="iPhone series">'+(catalog.mode==="new"?["All","17","16"]:["All","17","16","15","14","13","12 & SE"]).map(s=>'<button class="chip'+(catalog.series===s?" active":"")+'" type="button" data-series="'+esc(s)+'" aria-pressed="'+(catalog.series===s)+'">'+esc(s==="All"?(catalog.mode==="new"?"All new iPhones":"All iPhones"):s+" series")+'</button>').join("")+'</div><div class="bar"><label class="search"><span class="visually">Search iPhones</span>'+icon("search")+'<input class="field" type="search" id="search" placeholder="Search model, storage or colour" value="'+esc(catalog.q)+'"></label>'+(catalog.mode==="new"?'<span class="shop-condition-lock">Condition: New</span>':'<select class="field filter" id="grade" aria-label="Condition">'+(catalog.mode==="pre-owned"?["Pre-owned","Good","Excellent","Pristine"]:["Any condition","New","Pre-owned","Good","Excellent","Pristine"]).map(x=>'<option'+(catalog.grade===x?" selected":"")+'>'+x+'</option>').join("")+'</select>')+'<select class="field filter" id="sort" aria-label="Sort iPhones">'+["Featured","Price: low to high","Price: high to low","Model: A–Z"].map(x=>'<option'+(catalog.sort===x?" selected":"")+'>'+x+'</option>').join("")+'</select></div>';
   function renderGrid(){
     const search=catalog.q.trim().toLowerCase();
-    let list=stock.filter(m=>(catalog.grade!=="New"||newEligible(m))&&(catalog.series==="All"||m.series===catalog.series)&&(!search||search.split(/\s+/).every(w=>[m.name,m.storage.map(variantsSize).join(" "),m.colours.join(" "),m.series].join(" ").toLowerCase().includes(w))));
-    const offset=premium[catalog.grade]||0;
+    const grade=catalog.mode==="new"?"New":catalog.grade;
+    let list=stock.filter(m=>(grade!=="New"||newEligible(m))&&(catalog.series==="All"||m.series===catalog.series)&&(!search||search.split(/\s+/).every(w=>[m.name,m.storage.map(variantsSize).join(" "),m.colours.join(" "),m.series].join(" ").toLowerCase().includes(w))));
+    const offset=premium[grade]||0;
     if(catalog.sort==="Price: low to high")list.sort((a,b)=>a.base-b.base);
     if(catalog.sort==="Price: high to low")list.sort((a,b)=>b.base-a.base);
     if(catalog.sort==="Model: A–Z")list.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
@@ -139,16 +146,21 @@
   ];
   function shop(full){
     const intro=full?'<div class="editorial-local"><span><i></i> Apple for You · KPHB, Hyderabad</span><span>New · Pre-owned · Repairs</span></div><section class="hero editorial-hero" aria-label="Featured at Apple for You"><div class="hero-slides">'+heroSlide()+'</div><div class="hero-controls"><div class="hero-progress">'+slides.map((_,i)=>'<button type="button" data-hero-slide="'+i+'" aria-label="Show slide '+(i+1)+'" aria-pressed="'+(i===heroIndex)+'"><span></span></button>').join("")+'</div><div class="hero-buttons"><button type="button" data-hero-command="pause">Pause</button><button type="button" data-hero-command="prev" aria-label="Previous slide">‹</button><button type="button" data-hero-command="next" aria-label="Next slide">›</button></div></div></section><section class="editorial-quick" aria-label="Shop services">'+homeLinks.map(([n,name,description,href])=>'<a href="'+href+'"><div class="editorial-quicktop"><span>'+n+'</span>'+icon("arrow",16)+'</div><strong>'+name+'</strong><small>'+description+'</small></a>').join("")+'</section>':'';
-    shell('<div class="wrap'+(full?' home-editorial':'')+'">'+intro+'<section class="section" aria-labelledby="shop-title"><div class="section-head"><div><div class="eyebrow"><span class="dot"></span> The iPhone catalogue</div><h'+(full?"2":"1")+' id="shop-title">New &amp; pre-owned iPhones</h'+(full?"2":"1")+'><p class="soft">Compare '+stock.length+' Apple models, with storage, colour and grade options.</p></div><a class="quiet" href="#grading">What do the grades mean? '+icon("arrow",16)+'</a></div>'+filters()+'<div id="devices"></div></section>'+gradeGuide(false)+'</div>');
+    const sectionTitle=catalog.mode==="new"?"New iPhones":catalog.mode==="pre-owned"?"Pre-owned iPhones":"New & pre-owned iPhones";
+    const sectionText=catalog.mode==="new"?"Browse new iPhones by model, storage and colour.":catalog.mode==="pre-owned"?"Compare storage, colour and condition on pre-owned iPhones.":"Compare "+stock.length+" Apple models, with storage, colour and condition options.";
+    const gradeLink=catalog.mode==="new"?"":'<a class="quiet" href="#grading">What do the grades mean? '+icon("arrow",16)+'</a>';
+    shell('<div class="wrap'+(full?' home-editorial':'')+'">'+intro+'<section class="section" aria-labelledby="shop-title"><div class="section-head"><div><div class="eyebrow"><span class="dot"></span> The iPhone catalogue</div><h'+(full?"2":"1")+' id="shop-title">'+esc(sectionTitle)+'</h'+(full?"2":"1")+'><p class="soft">'+esc(sectionText)+'</p></div>'+gradeLink+'</div>'+filters()+'<div id="devices"></div></section>'+(catalog.mode==="new"?"":gradeGuide(false))+'</div>');
     renderGrid();setHeroControl();scheduleHero();
   }
   function gradeGuide(page){
     return '<section class="learn"><div class="eyebrow">A quick condition guide</div><h2>Pick a condition that suits you</h2><div class="learn-grid">'+Object.entries(conditions).map(([n,v])=>'<article><h3>'+n+'</h3><p>'+v+'</p></article>').join("")+'</div>'+(page?'<a class="cta" style="margin-top:15px" href="#shop">Back to iPhones '+icon("arrow")+'</a>':'')+'</section>';
   }
   function product(m){
-    if(!selected||selected.id!==m.id)selected={id:m.id,size:m.storage[0],colour:m.colours[0],grade:gradesFor(m).includes(catalog.grade)?catalog.grade:"Good"};
+    const offers=offersFor(m,activeOffer);
+    if(!selected||selected.id!==m.id||selected.offer!==activeOffer||!offers.includes(selected.grade))
+      selected={id:m.id,offer:activeOffer,size:m.storage[0],colour:m.colours[0],grade:activeOffer==="new"?"New":offers.includes(catalog.grade)?catalog.grade:"Good"};
     const group=(label,field,choices,display)=>'<fieldset><legend>'+label+'</legend>'+choices.map(x=>'<button type="button" class="chip variant" data-opt="'+field+'" data-v="'+esc(x)+'" aria-pressed="'+(String(selected[field])===String(x))+'">'+display(x)+'</button>').join("")+'</fieldset>';
-    shell('<div class="wrap"><div class="crumb"><a href="#home">Home</a> / <a href="#shop">iPhones</a> / '+esc(m.name)+'</div><div class="product"><div class="product-img">'+productPhoto(m,selected.colour)+'<small>'+artLabel(m)+'</small></div><div><div class="eyebrow"><span class="dot"></span> Unlocked · '+gradeLabel(selected.grade)+' demo</div><h1>'+esc(m.name)+'</h1><p class="soft">'+esc(m.description)+'</p><p class="price" id="variant-total">'+money(each(selected))+'</p><p class="note">Sample price. No actual stock or payment.</p><div class="options">'+group("Storage","size",m.storage,variantsSize)+group("Colour","colour",m.colours,x=>'<span class="swatch" style="background:'+palette[x]+'"></span>'+esc(x))+group("Condition","grade",gradesFor(m),esc)+'</div><p class="note">'+conditions[selected.grade]+'</p><button type="button" class="cta wide" data-action="add">Add to basket '+icon("bag")+'</button><p class="note" aria-live="polite">'+esc(notice)+'</p></div></div>'+gradeGuide(false)+'</div>');
+    shell('<div class="wrap"><div class="crumb"><a href="#home">Home</a> / <a href="#shop'+(activeOffer?"/"+activeOffer:"")+'">'+(activeOffer==="new"?"New iPhones":activeOffer==="pre-owned"?"Pre-owned iPhones":"iPhones")+'</a> / '+esc(m.name)+'</div><div class="product"><div class="product-img">'+productPhoto(m,selected.colour)+'<small>'+artLabel(m)+'</small></div><div><div class="eyebrow"><span class="dot"></span> Unlocked · '+gradeLabel(selected.grade)+' demo</div><h1>'+esc(m.name)+'</h1><p class="soft">'+esc(m.description)+'</p><p class="price" id="variant-total">'+money(each(selected))+'</p><p class="note">Sample price. No actual stock or payment.</p><div class="options">'+group("Storage","size",m.storage,variantsSize)+group("Colour","colour",m.colours,x=>'<span class="swatch" style="background:'+palette[x]+'"></span>'+esc(x))+(activeOffer==="new"?'<p class="note"><strong>Condition:</strong> New</p>':group("Condition","grade",offers,esc))+'</div><p class="note">'+conditions[selected.grade]+'</p><button type="button" class="cta wide" data-action="add">Add to basket '+icon("bag")+'</button><p class="note" aria-live="polite">'+esc(notice)+'</p></div></div>'+(activeOffer==='new'?'':gradeGuide(false))+'</div>');
   }
   const cartLines=(xs,edit=false)=>xs.map(v=>{const m=get(v.id);if(!m)return "";const k=esc(idKey(v));return '<div class="row cartline"><div><strong>'+esc(m.name)+'</strong><p class="note">'+variantsSize(v.size)+' · '+esc(v.colour)+' · '+esc(v.grade)+(edit?'':' · Qty '+v.qty)+'</p></div>'+(edit?'<div class="cart-actions"><button data-action="less" data-key="'+k+'" aria-label="Decrease '+esc(m.name)+' quantity">−</button><span class="qty">'+v.qty+'</span><button data-action="more" data-key="'+k+'" aria-label="Increase '+esc(m.name)+' quantity">+</button><button data-action="remove" data-key="'+k+'" aria-label="Remove '+esc(m.name)+'">×</button><strong>'+money(each(v)*v.qty)+'</strong></div>':'<strong>'+money(each(v)*v.qty)+'</strong>')+'</div>';}).join("");
   const summary=(label,url)=>'<aside class="panel"><h2>Order summary</h2><div class="summary"><div class="row"><span>Subtotal</span><strong>'+money(total())+'</strong></div><div class="row"><span>Demo delivery</span><span>Free</span></div><div class="row divider"><strong>Total (demo)</strong><strong>'+money(total())+'</strong></div></div>'+(url?'<a class="cta wide" href="'+url+'">'+label+' '+icon("arrow")+'</a>':'<button class="cta wide" data-action="place">'+label+' '+icon("arrow")+'</button>')+'<p class="note">No card or personal information required.</p></aside>';
@@ -194,14 +206,20 @@
     return title(info.title, '<div class="learn"><p class="soft">'+esc(info.subtitle)+'</p><div class="learn-grid">'+info.items.map(([h,p])=>'<article><h3>'+esc(h)+'</h3><p>'+esc(p)+'</p></article>').join("")+'</div><div class="hero-actions"><a class="cta" href="#shop">Shop pre-owned iPhones '+icon("arrow")+'</a>'+(page!=="visit"?'<a class="chip" href="#visit">Visit the KPHB shop</a>':'')+'</div><p class="note">This is a demo. No accessory orders or service bookings are submitted.</p></div>');
   }
   function render(focus=false){
-    let route=location.hash.slice(1)||"home", [page,id]=route.split("/");
+    let route=location.hash.slice(1)||"home", [page,id,offer]=route.split("/");
     activeProduct=null;
-    if(page==="home")shop(true);
-    else if(page==="shop"){if(id==="new"||id==="pre-owned")Object.assign(catalog,{q:"",series:"All",grade:id==="new"?"New":"Pre-owned"});shop(false);}
+    activeOffer="";
+    if(page==="home"){changeMode("");shop(true);}
+    else if(page==="shop"){changeMode(id==="new"||id==="pre-owned"?id:"");shop(false);}
     else if(page==="grading")shell(title("Condition guide",gradeGuide(true)));
     else if(page==="photo-credits")shell(photoCredits());
     else if(Object.hasOwn(shopInfo,page))shell(shopInfoPage(page));
-    else if(page==="phone"&&(activeProduct=get(id)))product(activeProduct);
+    else if(page==="phone"&&(activeProduct=get(id))){
+      activeOffer=offer==="new"||offer==="pre-owned"?offer:"";
+      if(activeOffer==="new"&&!newEligible(activeProduct))
+        shell(title("Not available as new",'<div class="empty"><p>This model isn’t in the new iPhone catalogue.</p><a class="cta" href="#shop/new">Browse new iPhones</a></div>'));
+      else product(activeProduct);
+    }
     else if(page==="basket")basket();
     else if(page==="checkout")checkout();
     else if(page==="success")success(id);
@@ -214,7 +232,7 @@
   const persistCart=()=>{if(!save("cart",cart))notice="This browser is blocking saved demo storage.";};
   document.addEventListener("input",e=>{if(e.target.id==="search"){catalog.q=e.target.value;renderGrid();}});
   document.addEventListener("change",e=>{
-    if(e.target.id==="grade"){catalog.grade=e.target.value;renderGrid();}
+    if(e.target.id==="grade"&&catalog.mode!=="new"&&(catalog.mode!=="pre-owned"||e.target.value!=="New")){catalog.grade=e.target.value;renderGrid();}
     if(e.target.id==="sort"){catalog.sort=e.target.value;renderGrid();}
     if(e.target.dataset.status&&statusOptions.includes(e.target.value)){
       const status=e.target.value, order=orders.find(o=>o.id===e.target.dataset.status);
@@ -230,9 +248,9 @@
       return;
     }
     if(b.dataset.series){catalog.series=b.dataset.series;shop(location.hash===""||location.hash==="#home");document.querySelector('[data-series="'+CSS.escape(catalog.series)+'"]')?.focus();return;}
-    if(b.dataset.opt&&selected&&activeProduct){selected[b.dataset.opt]=b.dataset.opt==="size"?Number(b.dataset.v):b.dataset.v;const focus='[data-opt="'+CSS.escape(b.dataset.opt)+'"][data-v="'+CSS.escape(b.dataset.v)+'"]';product(activeProduct);document.querySelector(focus)?.focus();return;}
+    if(b.dataset.opt&&selected&&activeProduct){if(b.dataset.opt==="grade"&&!offersFor(activeProduct,activeOffer).includes(b.dataset.v))return;selected[b.dataset.opt]=b.dataset.opt==="size"?Number(b.dataset.v):b.dataset.v;const focus='[data-opt="'+CSS.escape(b.dataset.opt)+'"][data-v="'+CSS.escape(b.dataset.v)+'"]';product(activeProduct);document.querySelector(focus)?.focus();return;}
     switch(b.dataset.action){
-      case "reset-filters":Object.assign(catalog,{q:"",series:"All",grade:"Any condition",sort:"Featured"});shop(location.hash===""||location.hash==="#home");document.querySelector("#search")?.focus();break;
+      case "reset-filters":Object.assign(catalog,{q:"",series:"All",grade:initialGrade(catalog.mode),sort:"Featured"});shop(location.hash===""||location.hash==="#home");document.querySelector("#search")?.focus();break;
       case "add":{
         if(!selected||!activeProduct)return;
         const former=cart.find(v=>idKey(v)===idKey(selected));
