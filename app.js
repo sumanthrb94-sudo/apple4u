@@ -74,11 +74,12 @@
     "16-plus":["standard16",0], "16":["standard16",1], "16e":["standard16",2],
   };
   const RENDER_ASPECT = {"pro17":"1500 / 2250","air16pro":"1500 / 2250","standard16":"1500 / 2250"};
-  function productPhoto(device,newOffer=false){
+  function productPhoto(device,newOffer=false,showAngles=true){
     const render=newOffer?NEW_RENDER[device.id]:null;
-    const path=render?"assets/new-render/"+render[0]+".webp":PHOTO_META[device.id].localTarget;
-    const img='<img src="'+esc(localAsset(path))+'" width="560" height="560" alt="'+esc(device.name+(render?" AI-generated studio render":" representative photo"))+'" loading="lazy" decoding="async">';
-    return render?'<span class="render-panel" style="--render-col:'+render[1]+';--render-aspect:'+RENDER_ASPECT[render[0]]+'">'+img+'</span>':img;
+    const angles=Boolean(render&&showAngles);
+    const path=render?"assets/new-render/"+render[0]+(angles?"-angles":"")+".webp":PHOTO_META[device.id].localTarget;
+    const img='<img src="'+esc(localAsset(path))+'" width="560" height="560" alt="'+esc(device.name+(angles?" AI-generated front and angled rear views":render?" AI-generated studio render":" representative photo"))+'" loading="lazy" decoding="async">';
+    return render?'<span class="render-panel'+(angles?' render-angles':'')+'" style="--render-col:'+render[1]+';--render-aspect:'+(angles?'1774 / 2661':RENDER_ASPECT[render[0]])+'">'+img+'</span>':img;
   }
   const artLabel=(render=false)=>render?"AI-generated studio render. Not an official Apple image.":"Representative model photo. Actual colour and condition may differ.";
   function photoCredits(){
@@ -117,7 +118,7 @@
   holidayBackdrop.src=localAsset("assets/hyderabad-christmas.webp");
   function heroSlide(){
     const v=slides[heroIndex],m=get(v.model)||stock[0];
-    const visual=productPhoto(m,v.seasonal).replace('loading="lazy"','loading="eager" fetchpriority="high"');
+    const visual=productPhoto(m,v.seasonal,false).replace('loading="lazy"','loading="eager" fetchpriority="high"');
     const seasonal=v.seasonal?" is-seasonal"+(holidayBackdropReady?" has-holiday-backdrop":""):"";
     return '<div class="hero-copy editorial-copy"><div class="editorial-caption"><span></span>'+v.tag+'</div><h1>'+v.title+' <em>'+v.accent+'</em></h1><p>'+v.text+'</p><div class="hero-actions"><a class="cta lime" href="'+v.href+'">'+v.label+' '+icon("arrow")+'</a><a class="editorial-secondary" href="#visit">Visit the KPHB shop</a></div></div><div class="hero-media editorial-art'+seasonal+'"><div class="editorial-device">'+visual+'</div><div class="editorial-photo-note"><strong>'+esc(m.name)+'</strong><small>'+(v.seasonal?"AI-generated studio render":"Representative product photo")+'</small></div></div>';
   }
@@ -157,7 +158,7 @@
     const sectionTitle=catalog.mode==="new"?"New iPhones":catalog.mode==="pre-owned"?"Pre-owned iPhones":"New & pre-owned iPhones";
     const sectionText=catalog.mode==="new"?"Browse by model, storage and colour. Images are AI-generated studio renders, not official Apple photos.":catalog.mode==="pre-owned"?"Compare storage, colour and condition on pre-owned iPhones.":"Compare "+stock.length+" Apple models, with storage, colour and condition options.";
     const gradeLink=catalog.mode==="new"?"":'<a class="quiet" href="#grading">What do the grades mean? '+icon("arrow",16)+'</a>';
-    shell('<div class="wrap'+(full?' home-editorial':'')+'">'+intro+'<section class="section" aria-labelledby="shop-title"><div class="section-head"><div><div class="eyebrow"><span class="dot"></span> The iPhone catalogue</div><h'+(full?"2":"1")+' id="shop-title">'+esc(sectionTitle)+'</h'+(full?"2":"1")+'><p class="soft">'+esc(sectionText)+'</p></div>'+gradeLink+'</div>'+filters()+'<div id="devices"></div></section>'+(catalog.mode==="new"?"":gradeGuide(false))+'</div>');
+    shell('<div class="wrap'+(full?' home-editorial':'')+'">'+intro+'<section class="section" aria-labelledby="shop-title"><div class="section-head"><div><div class="eyebrow"><span class="dot"></span> The iPhone catalogue</div><h'+(full?"2":"1")+' id="shop-title">'+esc(sectionTitle)+'</h'+(full?"2":"1")+'><p class="soft">'+esc(sectionText)+'</p></div>'+gradeLink+'</div><nav class="catalog-sections" aria-label="Shop by condition"><a class="chip" href="#shop/new"'+(catalog.mode==="new"?' aria-current="page"':'')+'>New iPhones</a><a class="chip" href="#shop/pre-owned"'+(catalog.mode==="pre-owned"?' aria-current="page"':'')+'>Pre-owned iPhones</a></nav>'+filters()+'<div id="devices"></div></section>'+(catalog.mode==="new"?"":gradeGuide(false))+'</div>');
     renderGrid();setHeroControl();scheduleHero();
   }
   function gradeGuide(page){
@@ -211,19 +212,19 @@
   };
   function shopInfoPage(page){
     const info = shopInfo[page];
-    return title(info.title, '<div class="learn"><p class="soft">'+esc(info.subtitle)+'</p><div class="learn-grid">'+info.items.map(([h,p])=>'<article><h3>'+esc(h)+'</h3><p>'+esc(p)+'</p></article>').join("")+'</div><div class="hero-actions"><a class="cta" href="#shop">Shop pre-owned iPhones '+icon("arrow")+'</a>'+(page!=="visit"?'<a class="chip" href="#visit">Visit the KPHB shop</a>':'')+'</div><p class="note">This is a demo. No accessory orders or service bookings are submitted.</p></div>');
+    return title(info.title, '<div class="learn"><p class="soft">'+esc(info.subtitle)+'</p><div class="learn-grid">'+info.items.map(([h,p])=>'<article><h3>'+esc(h)+'</h3><p>'+esc(p)+'</p></article>').join("")+'</div><div class="hero-actions"><a class="cta" href="#shop/pre-owned">Shop pre-owned iPhones '+icon("arrow")+'</a>'+(page!=="visit"?'<a class="chip" href="#visit">Visit the KPHB shop</a>':'')+'</div><p class="note">This is a demo. No accessory orders or service bookings are submitted.</p></div>');
   }
   function render(focus=false){
     let route=location.hash.slice(1)||"home", [page,id,offer]=route.split("/");
     activeProduct=null;
     activeOffer="";
-    if(page==="home"){changeMode("");shop(true);}
-    else if(page==="shop"){changeMode(id==="new"||id==="pre-owned"?id:"");shop(false);}
+    if(page==="home"){changeMode("new");shop(true);}
+    else if(page==="shop"){changeMode(id==="pre-owned"?"pre-owned":"new");shop(false);}
     else if(page==="grading")shell(title("Condition guide",gradeGuide(true)));
     else if(page==="photo-credits")shell(photoCredits());
     else if(Object.hasOwn(shopInfo,page))shell(shopInfoPage(page));
     else if(page==="phone"&&(activeProduct=get(id))){
-      activeOffer=offer==="new"||offer==="pre-owned"?offer:"";
+      activeOffer=offer==="new"?"new":"pre-owned";
       if(activeOffer==="new"&&!newEligible(activeProduct))
         shell(title("Not available as new",'<div class="empty"><p>This model isn’t in the new iPhone catalogue.</p><a class="cta" href="#shop/new">Browse new iPhones</a></div>'));
       else product(activeProduct);

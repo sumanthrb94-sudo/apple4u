@@ -115,3 +115,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media(max-width:868px){.tile .render-panel{height:150px}}
 @media(max-width:620px){.tile .render-panel{height:116px}.product-img .render-panel{height:220px}}
 .tile:has(.render-panel){background:#fdfdfd}
+
+/* Separate catalogue lanes and the new-only two-view renders. */
+.catalog-sections{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.catalog-sections [aria-current="page"]{background:#142848;color:white;border-color:#142848}
+.product-img .render-angles{width:min(100%,320px);height:auto}
+@media(max-width:620px){.product-img .render-angles{width:min(100%,225px);height:auto}}
