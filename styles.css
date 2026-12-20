@@ -105,3 +105,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
  .home-editorial .hero-progress button[aria-pressed="true"] span{width:20px}
 }
 .photo-credit-list{margin:18px 0;padding-left:22px}.photo-credit-list li{margin:8px 0;overflow-wrap:anywhere}.photo-credit-list a{text-decoration:underline;color:#185db3}
+
+/* New offers use three separately composed studio panels per image sheet. */
+.render-panel{position:relative;display:block;overflow:hidden;aspect-ratio:var(--render-aspect,2/3);background:#fff;max-width:100%;flex:none}
+.tile .render-panel{height:169px}
+.product-img .render-panel{height:clamp(220px,45vw,404px);margin:12px auto}
+.editorial-device .render-panel{height:100%;max-height:270px;align-self:center;justify-self:center}
+.tile .render-panel img,.product-img .render-panel img,.editorial-device .render-panel img{position:absolute;top:0;left:calc(-100% * var(--render-col));width:300%;height:100%;max-width:none;max-height:none;object-fit:fill;padding:0;mix-blend-mode:normal}
+@media(max-width:868px){.tile .render-panel{height:150px}}
+@media(max-width:620px){.tile .render-panel{height:116px}.product-img .render-panel{height:220px}}
+.tile:has(.render-panel){background:#fdfdfd}
